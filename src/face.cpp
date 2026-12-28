@@ -1,9 +1,7 @@
 #include "face.h"
 #include <math.h>
 
-// Layout (400x300 screen; the status strip starts at y=262)
-static const float CX = 200, EYE_Y = 110, MOUTH_Y = 208, EYE_GAP = 64;
-static const float LOOK_X = 28, LOOK_Y = 14;  // gaze travel in px
+static const float LOOK_X = 28, LOOK_Y = 14;  // gaze travel in px at scale 1
 
 static const Expr EXPR[MOOD_COUNT] = {
   //  eyeW  eyeH  rad  topLid  tilt  cheek  curve  mouthW  open
@@ -68,6 +66,14 @@ bool Face::poke(uint32_t now) {
   return true;
 }
 
+void Face::startle(uint32_t now) {
+  lastPoke_ = now;
+  if (autoSlept_) { poke(now); return; }
+  if (!surpriseUntil_) prevMood_ = mood_;  // keep the original mood across repeated startles
+  applyMood(SURPRISED, now);
+  surpriseUntil_ = now + 1200;
+}
+
 void Face::update(uint32_t now) {
   float dt = (float)(now - lastUpdate_);
   if (dt > 200) dt = 200;
@@ -89,6 +95,11 @@ void Face::update(uint32_t now) {
   float* c = &cur_.eyeW;
   const float* t = &tgt_.eyeW;
   for (size_t i = 0; i < sizeof(Expr) / sizeof(float); i++) c[i] += (t[i] - c[i]) * k;
+
+  // Listening: eyes open a little wider and bounce with the sound; counts as company
+  float kl = 1.0f - expf(-dt / (listening_ ? 250.0f : 600.0f));
+  listen_ += ((listening_ && mood_ != SLEEPY ? 1.0f : 0.0f) - listen_) * kl;
+  if (listening_) lastPoke_ = now;
 
   // Blinks (slower and rarer when sleepy; sometimes a double blink)
   bool sleepy = mood_ == SLEEPY;
@@ -123,7 +134,7 @@ void Face::drawEye(ST7305& g, float cx, float cy, float w, float h, bool left) {
   float hh = fmaxf(4.0f, h * open_);
   int W = lroundf(w), H = lroundf(hh);
   int x0 = lroundf(cx - w / 2), y0 = lroundf(cy - hh / 2);
-  int r = min((int)lroundf(e.radius * fminf(1.0f, hh / h + 0.2f)), min(W, H) / 2);
+  int r = min((int)lroundf(e.radius * L_.scale * fminf(1.0f, hh / h + 0.2f)), min(W, H) / 2);
   g.fillRoundRect(x0, y0, W, H, r, INK);
 
   // Upper lid line (sloped); inner corner faces the screen centre
@@ -134,7 +145,7 @@ void Face::drawEye(ST7305& g, float cx, float cy, float w, float h, bool left) {
   float yl = left ? yOut : yIn, yr = left ? yIn : yOut;
 
   // Catch-light, same side on both eyes (one light source), kept below the lid
-  if (H > 50) {
+  if (H > 50 * L_.scale) {
     int sr = max(4, W / 9);
     float sx = x0 + W * 0.70f, sy = y0 + H * 0.24f;
     float slope = (yr - yl) / (xr - xl);
@@ -161,18 +172,21 @@ void Face::drawMouth(ST7305& g, float cx, float cy) {
   const Expr& e = cur_;
   if (e.mouthOpen > 0.3f) {  // round "O"
     float s = e.mouthOpen;
-    int rx = lroundf(e.mouthW * 0.5f * s), ry = lroundf(19 * s);
+    int rx = lroundf(e.mouthW * 0.5f * s * L_.scale), ry = lroundf(19 * s * L_.scale);
+    int ring = max(3, (int)lroundf(7 * L_.scale));
     fillEllipse(g, cx, cy, rx, ry, INK);
-    if (rx > 9 && ry > 9) fillEllipse(g, cx, cy, rx - 7, ry - 7, PAPER);
+    if (rx > ring + 2 && ry > ring + 2) fillEllipse(g, cx, cy, rx - ring, ry - ring, PAPER);
     return;
   }
   // Thick parabola: ends at -curve/2, middle at +curve/2
-  int n = max(8, (int)(e.mouthW / 3));
+  float w = e.mouthW * L_.scale, curve = e.mouthCurve * L_.scale;
+  int thick = max(2, (int)lroundf(3 * L_.scale));
+  int n = max(8, (int)(w / 2));
   for (int i = 0; i <= n; i++) {
     float u = -1.0f + 2.0f * i / n;
-    float x = cx + u * e.mouthW * 0.5f;
-    float y = cy + e.mouthCurve * (1 - u * u) - e.mouthCurve * 0.5f;
-    g.fillCircle(lroundf(x), lroundf(y), 3, INK);
+    float x = cx + u * w * 0.5f;
+    float y = cy + curve * (1 - u * u) - curve * 0.5f;
+    g.fillCircle(lroundf(x), lroundf(y), thick, INK);
   }
 }
 
@@ -181,8 +195,9 @@ void Face::drawZs(ST7305& g, uint32_t now, int x, int y) {
   g.setTextColor(INK);
   for (int i = 0; i < 3; i++) {
     float p = ((now + i * 1400) % 4200) / 4200.0f;  // each z drifts up and grows
-    g.setTextSize(2 + (int)(p * 3));
-    g.setCursor(x + p * 36 + sinf(p * 6.28f) * 5, y - p * 70);
+    int big = L_.scale < 0.8f ? 1 : 2;  // smaller z's on a small face
+    g.setTextSize(big + (int)(p * (big + 1)));
+    g.setCursor(x + (p * 36 + sinf(p * 6.28f) * 5) * L_.scale, y - p * 70 * L_.scale);
     g.print('z');
   }
   g.setTextSize(1);
@@ -191,15 +206,19 @@ void Face::drawZs(ST7305& g, uint32_t now, int x, int y) {
 void Face::draw(ST7305& g, uint32_t now) {
   bool sleepy = mood_ == SLEEPY;
   float period = sleepy ? 6000.0f : 4000.0f;
-  float bob = sinf(now * 6.2832f / period) * (sleepy ? 4.0f : 2.5f);  // breathing
+  const float S = L_.scale;
+  float bob = sinf(now * 6.2832f / period) * (sleepy ? 4.0f : 2.5f) * S;  // breathing
 
-  float lx = lookX_ * LOOK_X, ly = lookY_ * LOOK_Y;
-  float cy = EYE_Y + bob + ly;
+  float lx = lookX_ * LOOK_X * S, ly = lookY_ * LOOK_Y * S;
+  float cy = L_.eyeY + bob + ly;
   float sL = 1 - lookX_ * 0.07f, sR = 1 + lookX_ * 0.07f;  // nearer eye a touch bigger
-  float half = EYE_GAP / 2 + cur_.eyeW / 2;
+  float half = (L_.eyeGap / 2 + cur_.eyeW / 2) * S;
+  float grow = 1 + listen_ * (0.06f + 0.14f * sound_);  // listening: wider, pulsing with the sound
+  sL *= grow; sR *= grow;
+  cy -= listen_ * sound_ * 6 * S;
 
-  drawEye(g, CX - half + lx, cy, cur_.eyeW * sL, cur_.eyeH * sL, true);
-  drawEye(g, CX + half + lx, cy, cur_.eyeW * sR, cur_.eyeH * sR, false);
-  drawMouth(g, CX + lx * 0.5f, MOUTH_Y + bob + ly * 0.5f);
-  if (sleepy) drawZs(g, now, CX + half + 56, 84 + bob);
+  drawEye(g, L_.cx - half + lx, cy, cur_.eyeW * sL * S, cur_.eyeH * sL * S, true);
+  drawEye(g, L_.cx + half + lx, cy, cur_.eyeW * sR * S, cur_.eyeH * sR * S, false);
+  drawMouth(g, L_.cx + lx * 0.5f, L_.mouthY + bob + ly * 0.5f);
+  if (sleepy) drawZs(g, now, L_.zsX, L_.zsY + bob);
 }

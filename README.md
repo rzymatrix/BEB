@@ -11,12 +11,24 @@ py -m platformio run -d C:\deskbuddy -t upload
 
 Serial monitor: `py -m platformio device monitor -d C:\deskbuddy`
 
+## Screen layout
+
+This board's panel only shows its top ~130 rows, so `platformio.ini` sets `-DSCREEN_TOP_ONLY`: the whole UI
+fits in the top 400x130 (face in the middle, temperature and humidity on the left, mood and sound meter on
+the right). Remove that flag on a healthy panel to get the full-screen face.
+
 ## Using it
 
 - **KEY**: next mood (neutral, happy, sleepy, surprised, sad). After 10 minutes alone the buddy dozes off;
-  a press startles it awake and it returns to its earlier mood.
+  a press startles it awake and it returns to its earlier mood. **Hold KEY 1 s**: speaker test.
+- **Sound**: a sudden loud sound (clap, bang) startles it (no sound) and wakes it if dozing.
+  Ongoing sound (talking, music) makes it listen: eyes open wider and pulse with the sound.
+  It plays a chime at boot. The mics ignore its own sounds while they play.
 - **Hold KEY while it boots**: display test pattern (press again to leave).
-- **Serial commands** (115200): `0`-`4` set mood, `n` next mood, `b` blink, `t` test pattern, `p` dump the frame.
+- **Serial commands** (115200): `0`-`4` set mood, `n` next mood, `b` blink, `t` test pattern, `p` dump the frame,
+  `s` speaker test, `c` chime, `h` happy trill, `+`/`-` volume, `l` sound levels on/off,
+  `r`/`R` sound reactions off/on.
+  `py tools\monitor.py 10 l` watches the serial output for 10 s with levels on.
 
 ## Previews without looking at the panel
 
@@ -30,7 +42,10 @@ Close any serial monitor first (the port can only be opened once).
 - `src/st7305.*`: display driver (Adafruit_GFX subclass; draw, then `display()`)
 - `src/face.*`: the face: moods as shape parameters, eased transitions, blinks, gaze, breathing
 - `src/main.cpp`: tasks (render task owns the LCD; `loop()` handles KEY, serial and the SHTC3 sensor)
-- `tools/snap.py`: frame grabber for PNG previews
+- `src/audio.*`: ES8311 speaker + ES7210 mics on one I2S bus (TDM, 16 kHz); mic task (level, noise floor,
+  loud/ongoing-sound events) and play task (tone synthesiser), both on core 0
+- `lib/esp_codec_dev`: Espressif's codec driver (Apache-2.0), vendored from Waveshare's audio example
+- `tools/snap.py`: frame grabber for PNG previews; `tools/monitor.py`: serial watcher
 
 ## Restore the factory firmware
 

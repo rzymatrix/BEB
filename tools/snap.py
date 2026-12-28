@@ -84,6 +84,15 @@ def sheet(frames, path, cols=3, pad=12):
 def main():
     OUT.mkdir(exist_ok=True)
     s = open_port()
+    s.write(b"r")  # pause sound reactions so a noise can't change the face mid-capture
+    time.sleep(0.2)
+    try:
+        capture(s)
+    finally:
+        s.write(b"R")
+
+
+def capture(s):
     if len(sys.argv) > 1 and sys.argv[1] == "moods":
         frames = []
         for i, name in enumerate(MOODS):
