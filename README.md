@@ -18,13 +18,14 @@ fits in the top 400x130. The screen shows only the face. Remove that flag on a h
 
 ## Using it
 
-- **KEY**: next mood (neutral, happy, sleepy, surprised, sad). After 10 minutes alone the buddy dozes off;
+- **KEY**: next mood: neutral, happy, excited, love, curious, thinking, surprised, sad, angry, sleepy.
+  Left alone in neutral, it sometimes turns curious, thoughtful or happy for a few seconds. After 10 minutes alone the buddy dozes off;
   a press startles it awake and it returns to its earlier mood. **Hold KEY 1 s**: speaker test.
 - **Sound**: a sudden loud sound (clap, bang) startles it (no sound) and wakes it if dozing.
   Ongoing sound (talking, music) makes it listen: eyes open wider and pulse with the sound.
   It plays a chime at boot. The mics ignore its own sounds while they play.
 - **Hold KEY while it boots**: display test pattern (press again to leave).
-- **Serial commands** (115200): `0`-`4` set mood, `n` next mood, `b` blink, `t` test pattern, `p` dump the frame,
+- **Serial commands** (115200): `0`-`9` set mood, `n` next mood, `b` blink, `t` test pattern, `p` dump the frame,
   `s` speaker test, `c` chime, `h` happy trill, `+`/`-` volume, `l` sound levels on/off,
   `r`/`R` sound reactions off/on.
   `py tools\monitor.py 10 l` watches the serial output for 10 s with levels on.

@@ -12,7 +12,7 @@ import serial
 
 PORT = "COM3"
 OUT = Path(__file__).resolve().parent.parent / "preview"
-MOODS = ["neutral", "happy", "sleepy", "surprised", "sad"]
+MOODS = ["neutral", "happy", "excited", "love", "curious", "thinking", "surprised", "sad", "angry", "sleepy"]
 SCALE = 2
 
 
@@ -68,8 +68,10 @@ def write_png(path, gray, scale=1):
     Path(path).write_bytes(png)
 
 
-def sheet(frames, path, cols=3, pad=12):
+def sheet(frames, path, cols=2, pad=12, crop=None):
     """Grid of frames with a grey gap, each with a thin frame line like the panel edge."""
+    if crop:  # keep only the top rows (the part this panel shows)
+        frames = [f[:crop] for f in frames]
     h, w = len(frames[0]), len(frames[0][0])
     rows_n = (len(frames) + cols - 1) // cols
     W, H = cols * w + (cols + 1) * pad, rows_n * h + (rows_n + 1) * pad
@@ -101,7 +103,7 @@ def capture(s):
             frames.append(to_png(grab(s), OUT / f"{name}.png"))
             print("saved", OUT / f"{name}.png")
         s.write(b"0")
-        sheet(frames, OUT / "moods.png")
+        sheet(frames, OUT / "moods.png", crop=140 if "--top" in sys.argv else None)
         print("saved", OUT / "moods.png")
     else:
         to_png(grab(s), OUT / "frame.png")

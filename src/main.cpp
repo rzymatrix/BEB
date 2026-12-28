@@ -8,7 +8,7 @@
 //
 // KEY: press = next mood (or wake the buddy if it dozed off); hold 1 s = speaker test.
 // Hold KEY while booting = test pattern.
-// Serial (115200): 0-4 set mood, n next mood, b blink, t test pattern on/off, p dump frame as hex,
+// Serial (115200): 0-9 set mood, n next mood, b blink, t test pattern on/off, p dump frame as hex,
 //   s speaker test, c chime, h happy trill, + / - volume, l print sound levels on/off,
 //   r / R sound reactions off / on.
 // Sound: a sudden loud sound startles the buddy (and wakes it); ongoing sound makes it listen.
@@ -56,8 +56,9 @@ static void drawTestPattern() {
 // Only the face is drawn; the SHTC3 and mic level are still measured, just not shown.
 static FaceLayout topLayout() {
   FaceLayout l;
-  l.cx = 200; l.eyeY = 56; l.mouthY = 104; l.scale = 0.6f;
-  l.zsX = 282; l.zsY = 52;
+  // Your photo: the panel shows rows 0..~135, so the face spans about 5..130.
+  l.cx = 200; l.eyeY = 50; l.mouthY = 114; l.eyeGap = 110; l.scale = 0.8f; l.mouthScale = 1.2f;
+  l.zsX = 336; l.zsY = 46;
   return l;
 }
 
