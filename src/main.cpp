@@ -57,8 +57,8 @@ static void drawTestPattern() {
 static FaceLayout topLayout() {
   FaceLayout l;
   // Your photo: the panel shows rows 0..~135, so the face spans about 5..130.
-  l.cx = 200; l.eyeY = 50; l.mouthY = 114; l.eyeGap = 110; l.scale = 0.8f; l.mouthScale = 1.2f;
-  l.zsX = 336; l.zsY = 46;
+  l.cx = 200; l.eyeY = 50; l.mouthY = 114; l.eyeGap = 64; l.scale = 0.8f; l.mouthScale = 1.2f;
+  l.zsX = 318; l.zsY = 46;
   return l;
 }
 
