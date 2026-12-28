@@ -14,8 +14,7 @@ Serial monitor: `py -m platformio device monitor -d C:\deskbuddy`
 ## Screen layout
 
 This board's panel only shows its top ~130 rows, so `platformio.ini` sets `-DSCREEN_TOP_ONLY`: the whole UI
-fits in the top 400x130 (face in the middle, temperature and humidity on the left, mood and sound meter on
-the right). Remove that flag on a healthy panel to get the full-screen face.
+fits in the top 400x130. The screen shows only the face. Remove that flag on a healthy panel to get the full-screen face.
 
 ## Using it
 
@@ -41,7 +40,8 @@ Close any serial monitor first (the port can only be opened once).
 - `src/board.h`: pin map
 - `src/st7305.*`: display driver (Adafruit_GFX subclass; draw, then `display()`)
 - `src/face.*`: the face: moods as shape parameters, eased transitions, blinks, gaze, breathing
-- `src/main.cpp`: tasks (render task owns the LCD; `loop()` handles KEY, serial and the SHTC3 sensor)
+- `src/main.cpp`: tasks (render task owns the LCD; `loop()` handles KEY, serial and the SHTC3 sensor,
+  which is still read but no longer shown)
 - `src/audio.*`: ES8311 speaker + ES7210 mics on one I2S bus (TDM, 16 kHz); mic task (level, noise floor,
   loud/ongoing-sound events) and play task (tone synthesiser), both on core 0
 - `lib/esp_codec_dev`: Espressif's codec driver (Apache-2.0), vendored from Waveshare's audio example

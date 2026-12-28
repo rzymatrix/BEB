@@ -14,7 +14,7 @@
 // Sound: a sudden loud sound startles the buddy (and wakes it); ongoing sound makes it listen.
 #include <Arduino.h>
 #include <Wire.h>
-#include <Fonts/FreeSansBold12pt7b.h>
+#include <Fonts/FreeSansBold12pt7b.h>  // test pattern
 #include "board.h"
 #include "st7305.h"
 #include "face.h"
@@ -51,61 +51,14 @@ static void drawTestPattern() {
   for (int x = 120; x < 280; x += 2) lcd.drawFastVLine(x, 215, 12, INK);
 }
 
-// ---------- status strip ----------
-static void drawStatus() {
-  lcd.drawFastHLine(20, 262, 360, INK);
-  lcd.setFont(&FreeSansBold12pt7b);
-  lcd.setTextColor(INK);
-  char s[32];
-  float t = g_tempC, h = g_hum;
-  if (isnan(t)) snprintf(s, sizeof(s), "--.- C");
-  else snprintf(s, sizeof(s), "%.1f C", t);
-  lcd.setCursor(24, 290); lcd.print(s);
-  if (!isnan(h)) {
-    snprintf(s, sizeof(s), "%.0f%% RH", h);
-    int16_t bx, by; uint16_t bw, bh;
-    lcd.getTextBounds(s, 0, 0, &bx, &by, &bw, &bh);
-    lcd.setCursor(376 - bw, 290); lcd.print(s);
-  }
-  lcd.setFont();
-  lcd.setTextSize(1);
-  const char* m = moodName(face.mood());
-  lcd.setCursor(200 - strlen(m) * 3, 272); lcd.print(m);
-  if (audio::ok()) {  // sound meter under the mood name
-    lcd.drawRect(160, 284, 80, 8, INK);
-    lcd.fillRect(162, 286, (int)(76 * audio::level()), 4, INK);
-  }
-}
-
 // ---------- top-only layout ----------
-// SCREEN_TOP_ONLY (platformio.ini): this panel only shows its top ~130 rows, so the whole UI fits in
-// 400x130: a smaller face in the middle, climate on the left, mood and sound meter on the right.
+// SCREEN_TOP_ONLY (platformio.ini): this panel only shows its top ~130 rows, so the face fits in 400x130.
+// Only the face is drawn; the SHTC3 and mic level are still measured, just not shown.
 static FaceLayout topLayout() {
   FaceLayout l;
   l.cx = 200; l.eyeY = 56; l.mouthY = 104; l.scale = 0.6f;
   l.zsX = 282; l.zsY = 52;
   return l;
-}
-
-static void drawStatusTop() {
-  char s[32];
-  float t = g_tempC, h = g_hum;
-  lcd.setFont(&FreeSansBold12pt7b);
-  lcd.setTextColor(INK);
-  if (isnan(t)) snprintf(s, sizeof(s), "--.- C");
-  else snprintf(s, sizeof(s), "%.1f C", t);
-  lcd.setCursor(12, 52); lcd.print(s);
-  if (isnan(h)) snprintf(s, sizeof(s), "--%% RH");
-  else snprintf(s, sizeof(s), "%.0f%% RH", h);
-  lcd.setCursor(12, 84); lcd.print(s);
-  lcd.setFont();
-  lcd.setTextSize(1);
-  const char* m = moodName(face.mood());
-  lcd.setCursor(388 - strlen(m) * 6, 98); lcd.print(m);
-  if (audio::ok()) {
-    lcd.drawRect(318, 108, 70, 8, INK);
-    lcd.fillRect(320, 110, (int)(66 * audio::level()), 4, INK);
-  }
 }
 
 // ---------- frame dump over serial (for previews on the PC) ----------
@@ -176,11 +129,6 @@ static void renderTask(void*) {
       face.update(now);
       lcd.clear();
       face.draw(lcd, now);
-#ifdef SCREEN_TOP_ONLY
-      drawStatusTop();
-#else
-      drawStatus();
-#endif
     }
     lcd.display();
     if (snap) dumpFrame();
