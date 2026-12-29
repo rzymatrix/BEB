@@ -48,6 +48,7 @@ class Face {
   void startle(uint32_t now);             // sudden loud sound: brief surprise (wakes it too)
   void setListening(bool on) { listening_ = on; }  // ongoing sound nearby
   void setSoundLevel(float l) { sound_ = l; }      // 0..1, makes the eyes bounce while listening
+  void setTalking(float l) { talk_ = l; }          // 0..1, moves the mouth with BEB's voice
   void blink(uint32_t now) { blinkStart_ = now; }
   Mood mood() const { return mood_; }
 
@@ -66,6 +67,7 @@ class Face {
   uint32_t lastUpdate_ = 0, lastPoke_ = 0, tempUntil_ = 0, nextIdleEmote_ = 0;
   bool autoSlept_ = false;
   bool listening_ = false;
+  float talk_ = 0, mouth_ = 0;    // mouth_ eases toward talk_
   float sound_ = 0, listen_ = 0;  // listen_ eases toward the listening pose
 
   uint32_t blinkStart_ = 0, nextBlink_ = 0, blinkDur_ = 200;

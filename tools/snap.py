@@ -9,8 +9,9 @@ import struct, sys, time, zlib
 from pathlib import Path
 
 import serial
+from serial.tools import list_ports
 
-PORT = "COM3"
+PORT = next((p.device for p in list_ports.comports() if (p.vid, p.pid) == (0x303A, 0x1001)), "COM3")
 OUT = Path(__file__).resolve().parent.parent / "preview"
 MOODS = ["neutral", "happy", "excited", "love", "curious", "thinking", "surprised", "sad", "angry", "sleepy"]
 SCALE = 2

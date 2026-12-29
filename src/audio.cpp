@@ -6,6 +6,9 @@
 #include "esp_codec_dev.h"
 #include "esp_codec_dev_defaults.h"
 #include "board.h"
+#include "link.h"
+#include <freertos/stream_buffer.h>
+#include <freertos/idf_additions.h>
 
 namespace audio {
 
@@ -19,6 +22,9 @@ static volatile bool s_ok = false, s_playing = false;
 static volatile uint32_t s_quietAfter = 0;  // ignore the mics until this millis() (own sound + echo)
 static volatile float s_level = 0, s_db = -90, s_floor = -60;
 static volatile int s_vol = 70;
+static StreamBufferHandle_t s_voice = nullptr;  // sound from the PC, waiting to be played
+static volatile bool s_voiceEnd = false;
+static volatile float s_out = 0, s_ch[CH] = {-90, -90};
 
 bool ok() { return s_ok; }
 bool playing() { return s_playing; }
@@ -26,6 +32,19 @@ int volume() { return s_vol; }
 float level() { return s_level; }
 float levelDb() { return s_db; }
 float floorDb() { return s_floor; }
+float outLevel() { return s_out; }
+float channelDb(int ch) { return s_ch[ch]; }
+
+void speak(const int16_t* mono, size_t n) {
+  if (!s_voice) return;
+  s_voiceEnd = false;
+  xStreamBufferSend(s_voice, mono, n * 2, 0);
+}
+
+void speakEnd() {
+  if (s_voice) s_voiceEnd = true;
+  else beb::send('d', nullptr, 0);
+}
 
 void setVolume(int pct) {
   s_vol = constrain(pct, 0, 100);
@@ -49,6 +68,24 @@ static void micTask(void*) {
   for (;;) {
     if (esp_codec_dev_read(s_rec, buf, sizeof(buf)) != ESP_CODEC_DEV_OK) { vTaskDelay(10); continue; }
     uint32_t now = millis();
+
+    // Off means off: the sound is thrown away here, and nothing reacts to it.
+    if (beb::connected() && beb::muted()) {
+      s_level = 0; s_db = -90; prevDb = -90; active = false; activeSince = 0;
+      continue;
+    }
+    if (beb::hearing() && (int32_t)(now - s_quietAfter) >= 0) {
+      static int16_t mono[BLOCK];
+      for (int i = 0; i < BLOCK; i++) mono[i] = (buf[i * 2] + buf[i * 2 + 1]) / 2;
+      beb::send('a', mono, sizeof(mono));
+    }
+    for (int c = 0; c < CH; c++) {
+      double m = 0, q = 0;
+      for (int i = 0; i < BLOCK; i++) m += buf[i * CH + c];
+      m /= BLOCK;
+      for (int i = 0; i < BLOCK; i++) { double v = buf[i * CH + c] - m; q += v * v; }
+      s_ch[c] = 20.0f * log10f(sqrt(q / BLOCK) / 32768.0f + 1e-6f);
+    }
 
     double sum = 0, mean = 0;
     for (int i = 0; i < BLOCK * CH; i++) mean += buf[i];
@@ -126,10 +163,41 @@ static void writeTone(float f0, float f1, int ms) {
   }
 }
 
+// BEB's voice: starts when a little is waiting, ends when the PC said so and everything was played.
+static void playVoice() {
+  static int16_t mono[BLOCK], out[BLOCK * CH];
+  s_playing = true;
+  uint32_t lastData = millis();
+  for (;;) {
+    s_quietAfter = millis() + 60000;
+    size_t got = xStreamBufferReceive(s_voice, mono, sizeof(mono), pdMS_TO_TICKS(20)) / 2;
+    if (!got) {
+      s_out = 0;
+      if ((s_voiceEnd && xStreamBufferIsEmpty(s_voice)) || millis() - lastData > 15000 || !beb::connected()) break;
+      continue;  // the next sentence is still being made
+    }
+    lastData = millis();
+    double sum = 0;
+    for (size_t i = 0; i < got; i++) {
+      out[i * 2] = out[i * 2 + 1] = mono[i];
+      sum += (double)mono[i] * mono[i];
+    }
+    s_out = constrain(sqrtf(sum / got) / 6000.0f, 0.0f, 1.0f);
+    esp_codec_dev_write(s_play, out, got * CH * sizeof(int16_t));
+  }
+  s_out = 0;
+  writeTone(0, 0, 120);  // flush the DMA buffers with silence
+  s_voiceEnd = false;
+  s_playing = false;
+  s_quietAfter = millis() + 300;  // let the echo die down
+  beb::send('d', nullptr, 0);
+}
+
 static void playTask(void*) {
   Sound s;
   for (;;) {
-    if (xQueueReceive(s_sounds, &s, portMAX_DELAY) != pdTRUE) continue;
+    if (xStreamBufferBytesAvailable(s_voice) >= RATE / 10 * 2 || s_voiceEnd) { playVoice(); continue; }
+    if (xQueueReceive(s_sounds, &s, pdMS_TO_TICKS(10)) != pdTRUE) continue;
     const Note* seq = s == SND_CHIME ? CHIME : s == SND_EEP ? EEP : s == SND_HAPPY ? HAPPY : TEST;
     s_playing = true;
     s_quietAfter = millis() + 60000;
@@ -212,6 +280,8 @@ bool begin(QueueHandle_t events) {
   esp_codec_dev_set_in_gain(s_rec, 30.0);
 
   s_sounds = xQueueCreate(4, sizeof(Sound));
+  s_voice = xStreamBufferCreateWithCaps(RATE * 2 * 3, 1, MALLOC_CAP_SPIRAM);  // 3 seconds
+  if (!s_voice) { Serial.println("audio: no memory for speech"); return false; }
   xTaskCreatePinnedToCore(micTask, "mic", 4096, nullptr, 5, nullptr, 0);
   xTaskCreatePinnedToCore(playTask, "play", 4096, nullptr, 4, nullptr, 0);
   s_ok = true;

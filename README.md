@@ -16,7 +16,17 @@ Serial monitor: `py -m platformio device monitor -d C:\deskbuddy`
 This board's panel only shows its top ~130 rows, so `platformio.ini` sets `-DSCREEN_TOP_ONLY`: the whole UI
 fits in the top 400x130. The screen shows only the face. Remove that flag on a healthy panel to get the full-screen face.
 
-## Using it
+## With BEB
+
+When BEB runs on the PC (`buddy/voice/board.py` there), this board is his microphones, speaker and face, over the USB cable:
+
+- **Face**: asleep = nothing to do, awake = listening, thinking, curious = looking at the PC's screen, happy with a moving mouth = speaking.
+- **KEY**: switches his microphone off and on. While it is off, no sound leaves the board.
+- **Microphone logo**, left of the face: plain = he hears you, crossed out = switched off, or BEB isn't running.
+
+The messages are described in `src/link.h`. Quit BEB before flashing or using the tools: only one program can use the port.
+
+## Using it without BEB
 
 - **KEY**: next mood: neutral, happy, excited, love, curious, thinking, surprised, sad, angry, sleepy.
   Left alone in neutral, it sometimes turns curious, thoughtful or happy for a few seconds. After 10 minutes alone the buddy dozes off;
@@ -43,6 +53,7 @@ Close any serial monitor first (the port can only be opened once).
 - `src/face.*`: the face: moods as shape parameters, eased transitions, blinks, gaze, breathing
 - `src/main.cpp`: tasks (render task owns the LCD; `loop()` handles KEY, serial and the SHTC3 sensor,
   which is still read but no longer shown)
+- `src/link.*`: the USB link to BEB: sound both ways, KEY, his state
 - `src/audio.*`: ES8311 speaker + ES7210 mics on one I2S bus (TDM, 16 kHz); mic task (level, noise floor,
   loud/ongoing-sound events) and play task (tone synthesiser), both on core 0
 - `lib/esp_codec_dev`: Espressif's codec driver (Apache-2.0), vendored from Waveshare's audio example

@@ -4,11 +4,12 @@
 """
 import sys, time
 import serial
+from serial.tools import list_ports
 
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 10
 cmds = sys.argv[2] if len(sys.argv) > 2 else ""
 s = serial.Serial()
-s.port, s.baudrate, s.timeout = "COM3", 115200, 0.2
+s.port, s.baudrate, s.timeout = next((p.device for p in list_ports.comports() if (p.vid, p.pid) == (0x303A, 0x1001)), "COM3"), 115200, 0.2
 s.dtr = s.rts = False
 s.open()
 time.sleep(0.3)

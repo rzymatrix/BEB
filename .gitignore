@@ -7,3 +7,4 @@ backup/
 preview/*
 !preview/moods.png
 __pycache__/
+.tools/

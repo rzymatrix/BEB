@@ -129,6 +129,8 @@ void Face::update(uint32_t now) {
   listen_ += ((listening_ && mood_ != SLEEPY ? 1.0f : 0.0f) - listen_) * kl;
   if (listening_) lastPoke_ = now;
 
+  mouth_ += (talk_ - mouth_) * (1.0f - expf(-dt / (talk_ > mouth_ ? 35.0f : 80.0f)));
+
   // Blinks (slower and rarer when sleepy; sometimes a double blink)
   bool sleepy = mood_ == SLEEPY;
   if ((int32_t)(now - nextBlink_) >= 0) {
@@ -227,6 +229,10 @@ void Face::drawMouth(ST7305& g, float cx, float cy) {
   const float M = L_.scale * L_.mouthScale;
   cx += e.mouthX * M;
 
+  if (mouth_ > 0.08f) {  // speaking: opens and closes with the voice
+    fillEllipse(g, cx, cy, lroundf((15 + 7 * mouth_) * M), lroundf((3 + 13 * mouth_) * M), INK);
+    return;
+  }
   if (e.mouthOpen > 0.3f) {  // round "O"
     float s = e.mouthOpen;
     int rx = lroundf(e.mouthW * 0.5f * s * M), ry = lroundf(19 * s * M);

@@ -16,10 +16,14 @@ bool ok();                      // codecs found and running
 
 void play(Sound s);             // queue a sound; mic events are ignored while it plays
 bool playing();
+void speak(const int16_t* mono, size_t n);  // BEB's voice from the PC, 16 kHz; queued and played in order
+void speakEnd();                // that was all of it: the PC is told when the last sound has been played
+float outLevel();               // how loud BEB's voice is right now, 0..1 (moves the mouth)
 void setVolume(int pct);        // 0..100
 int volume();
 
 float level();                  // smoothed loudness above the noise floor, 0..1 (for animation)
+float channelDb(int ch);        // each microphone by itself, dBFS
 float levelDb();                // last block, dBFS
 float floorDb();                // tracked noise floor, dBFS
 
