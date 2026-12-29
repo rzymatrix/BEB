@@ -6,7 +6,7 @@
 //   mic task + play task (core 0, prio 5/4): see audio.cpp. Core 0 also runs Wi-Fi if we add it.
 // The frame buffer lives in internal RAM; PSRAM stays free for audio buffers.
 //
-// BEB on the PC talks to the board over USB (link.h). Then the face shows what he is doing, KEY switches his microphone
+// BEB on the PC talks to the board over USB or Wi-Fi (link.h, net.h). Then the face shows what he is doing, KEY switches his microphone
 // off and on, and the logo left of the face shows whether he hears you.
 // KEY without BEB: press = next mood (or wake the buddy if it dozed off); hold 1 s = speaker test.
 // Hold KEY while booting = test pattern.
@@ -206,20 +206,6 @@ static void pollClimate(uint32_t now) {
   }
 }
 
-void setup() {
-  beb::begin();
-  Serial.begin(115200);
-  pinMode(PIN_KEY, INPUT_PULLUP);
-  delay(5);
-  g_bootTest = !digitalRead(PIN_KEY);
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 400000);
-  randomSeed(esp_random());
-  cmdQ = xQueueCreate(16, sizeof(char));
-  if (audio::begin(cmdQ)) audio::play(audio::SND_CHIME);
-  xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
-  Serial.println("desk buddy up");
-}
-
 static bool showLevels = false;
 
 static void command(char c) {
@@ -232,6 +218,21 @@ static void command(char c) {
     case 'l': showLevels = !showLevels; break;
     default: if (c > ' ' && c < 127) xQueueSend(cmdQ, &c, 0);
   }
+}
+
+void setup() {
+  beb::begin();
+  Serial.begin(115200);
+  pinMode(PIN_KEY, INPUT_PULLUP);
+  delay(5);
+  g_bootTest = !digitalRead(PIN_KEY);
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 400000);
+  randomSeed(esp_random());
+  cmdQ = xQueueCreate(16, sizeof(char));
+  if (audio::begin(cmdQ)) audio::play(audio::SND_CHIME);
+  xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
+  beb::start(command);
+  Serial.println("desk buddy up");
 }
 
 void loop() {
@@ -258,7 +259,7 @@ void loop() {
     audio::play(audio::SND_TEST);
   }
 
-  beb::poll(command);
+  beb::poll();
   static uint32_t nextLevel = 0;
   if (showLevels && (int32_t)(now - nextLevel) >= 0) {
     nextLevel = now + 250;

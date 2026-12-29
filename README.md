@@ -18,11 +18,15 @@ fits in the top 400x130. The screen shows only the face. Remove that flag on a h
 
 ## With BEB
 
-When BEB runs on the PC (`buddy/voice/board.py` there), this board is his microphones, speaker and face, over the USB cable:
+When BEB runs on the PC (`buddy/voice/board.py` there), this board is his microphones, speaker and face, over the USB cable or Wi-Fi:
 
 - **Face**: asleep = nothing to do, awake = listening, thinking, curious = looking at the PC's screen, happy with a moving mouth = speaking.
 - **KEY**: switches his microphone off and on. While it is off, no sound leaves the board.
 - **Microphone logo**, left of the face: plain = he hears you, crossed out = switched off, or BEB isn't running.
+
+Wi-Fi is set up from the menu of BEB's icon on the PC, over the cable. The PC connects to port 4210 of the board (TLS 1.2 with a pre-shared key;
+a new random key is made at each setup). The board keeps the Wi-Fi name, password and key in its flash memory, unencrypted: forget the Wi-Fi before giving the board away.
+`tools/tunnel.py` tests that link through the cable, with the `tunnel` build.
 
 The messages are described in `src/link.h`. Quit BEB before flashing or using the tools: only one program can use the port.
 
@@ -54,6 +58,7 @@ Close any serial monitor first (the port can only be opened once).
 - `src/main.cpp`: tasks (render task owns the LCD; `loop()` handles KEY, serial and the SHTC3 sensor,
   which is still read but no longer shown)
 - `src/link.*`: the USB link to BEB: sound both ways, KEY, his state
+- `src/net.*`: the same link over Wi-Fi
 - `src/audio.*`: ES8311 speaker + ES7210 mics on one I2S bus (TDM, 16 kHz); mic task (level, noise floor,
   loud/ongoing-sound events) and play task (tone synthesiser), both on core 0
 - `lib/esp_codec_dev`: Espressif's codec driver (Apache-2.0), vendored from Waveshare's audio example
